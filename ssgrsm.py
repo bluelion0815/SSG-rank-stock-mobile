@@ -1,4 +1,4 @@
-# 파일명: SSGprov8.py
+# 파일명: SSGprov9.py
 import streamlit as st
 import time
 import pandas as pd
@@ -9,16 +9,21 @@ from selenium.webdriver.chrome.options import Options
 # --- 웹페이지 기본 설정 ---
 st.set_page_config(page_title="클라우드 SSG 소싱", page_icon="☁️", layout="centered")
 
-st.title("☁️ SSG 모바일 클라우드 크롤러 (JS엔진 탑재)")
+st.title("☁️ SSG 모바일 클라우드 크롤러")
 st.write("화면 구조와 상관없이 서버 내부의 원본 데이터(가격, 재고, 옵션)를 정확히 추출합니다.")
 
-# --- 입력 칸 ---
-url = st.text_input("🔗 SSG 상품 URL 입력:")
+# --- 입력 칸 (모바일에 맞게 수정된 부분) ---
+# value="" 를 통해 항상 빈칸으로 시작하게 하고, placeholder로 안내 문구를 넣었습니다.
+url = st.text_input(
+    label="🔗 SSG 상품 URL 입력:", 
+    value="", 
+    placeholder="이곳을 터치하고 URL을 붙여넣으세요"
+)
 
 # --- 크롤링 실행 ---
 if st.button("🚀 크롤링 시작", type="primary", use_container_width=True):
     if not url:
-        st.warning("URL을 입력해주세요.")
+        st.warning("URL을 먼저 붙여넣어 주세요.")
     else:
         status_text = st.empty()
         
@@ -42,7 +47,6 @@ if st.button("🚀 크롤링 시작", type="primary", use_container_width=True):
             status_text.info("2/3: 상품명 확인 중... (5초 대기)")
             title = "상품명 확인불가"
             try:
-                # 대표님이 주신 코드에 있던 확실한 클래스명 우선 적용
                 title = driver.find_element(By.CSS_SELECTOR, "h2.cdtl_info_tit").text.strip()
             except:
                 try:
@@ -53,8 +57,6 @@ if st.button("🚀 크롤링 시작", type="primary", use_container_width=True):
             
             # 3. 내부 데이터(JavaScript Object) 통째로 추출
             status_text.info("3/3: 서버 원본 데이터(옵션/가격/재고) 추출 중... (5초 대기)")
-            
-            # 대표님의 코드에서 발췌한 강력한 자바스크립트 추출 엔진
             script = """
             var out = [];
             function add(l) { 
@@ -78,27 +80,24 @@ if st.button("🚀 크롤링 시작", type="primary", use_container_width=True):
             return out;
             """
             
-            # 자바스크립트 실행 및 결과 받아오기
             inventory = driver.execute_script(script)
             time.sleep(5)
             
             status_text.success("✅ 크롤링 완벽 성공!")
             
-            # --- 데이터 가공 (중복 제거 및 표 만들기) ---
+            # --- 데이터 가공 ---
             parsed_data = []
             seen_options = set()
             
             if inventory:
                 for r in inventory:
-                    # 중복 방지를 위한 고유키 생성 (대표님 코드 로직 적용)
                     unique_key = f"{r['s']}_{r['o1']}_{r['o2']}_{r['p']}"
-                    
                     if unique_key not in seen_options:
                         parsed_data.append({
                             "점포명": r['s'],
                             "옵션1": r['o1'],
                             "옵션2": r['o2'],
-                            "가격(원)": format(int(r['p']), ','), # 보기 좋게 콤마 추가
+                            "가격(원)": format(int(r['p']), ','),
                             "재고수량": r['q']
                         })
                         seen_options.add(unique_key)
@@ -111,12 +110,9 @@ if st.button("🚀 크롤링 시작", type="primary", use_container_width=True):
             
             if parsed_data:
                 df = pd.DataFrame(parsed_data)
-                
-                # 웹페이지 화면에 예쁜 표 형태로 데이터 출력
                 st.write("**■ 옵션 및 재고 현황:**")
                 st.dataframe(df, use_container_width=True)
                 
-                # --- 엑셀(CSV) 다운로드용 데이터 재가공 ---
                 download_df = pd.DataFrame({
                     "상품명": [title] * len(parsed_data),
                     "점포명": df["점포명"],
